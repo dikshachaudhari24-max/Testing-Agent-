@@ -1,5 +1,5 @@
 # Example input files
 
-`requirements.csv` shows the supported basic CSV format. Supply a real Qt
-application executable path when running the CLI. The sample CSV can be used
-for validation demonstrations.
+`requirements.csv` contains example test case columns. The CLI checks only that
+the selected path exists and ends with `.csv`. It does not open this sample or
+require any particular headers.

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "qt-test-cli"
 version = "0.1.0"
-description = "A command-line starter for validating Qt desktop test inputs"
+description = "A command-line starter for collecting Qt desktop test inputs"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []

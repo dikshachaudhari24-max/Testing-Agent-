@@ -8,16 +8,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TextIO
 
-from cli.engine import (
-    ExecutionUnavailableError,
-    TestExecutor,
-    TestRunRequest,
-    UnavailableTestExecutor,
-)
+from cli.engine import TestExecutor, TestRunRequest
 from cli.validation import (
     InputValidationError,
-    Requirement,
-    load_requirements,
     validate_file_path,
 )
 
@@ -29,35 +22,20 @@ EXIT_EXECUTION_FAILURE = 3
 def _ask_for_valid_file(
     prompt: str,
     label: str,
+    expected_extension: str,
     input_fn: Callable[[str], str],
     output: TextIO,
-    validator: Callable[[str, str], Path] = validate_file_path,
+    validator: Callable[[str, str, str], Path] = validate_file_path,
 ) -> Path:
     """Keep asking until the user supplies a file that passes validation."""
 
     while True:
         raw_path = input_fn(prompt)
         try:
-            return validator(raw_path, label)
+            return validator(raw_path, label, expected_extension)
         except InputValidationError as error:
             print(f"Error: {error}", file=output)
             print("Please enter a valid file path.", file=output)
-
-
-def _ask_for_requirements(
-    input_fn: Callable[[str], str], output: TextIO
-) -> tuple[Path, list[Requirement]]:
-    """Ask for a CSV path and repeat if either the path or its contents fail."""
-
-    while True:
-        csv_path = _ask_for_valid_file(
-            "Enter requirements CSV path: ", "Requirements CSV", input_fn, output
-        )
-        try:
-            return csv_path, load_requirements(csv_path)
-        except InputValidationError as error:
-            print(f"Error: {error}", file=output)
-            print("Please choose a valid requirements CSV file.", file=output)
 
 
 def run_interactive(
@@ -65,13 +43,20 @@ def run_interactive(
     output: TextIO = sys.stdout,
     executor: TestExecutor | None = None,
 ) -> int:
-    """Collect inputs, display a summary, and report engine availability."""
+    """Collect paths and a prompt, then pass them to an optional executor."""
 
     try:
-        csv_path, requirements = _ask_for_requirements(input_fn, output)
+        csv_path = _ask_for_valid_file(
+            "Enter requirements CSV path: ",
+            "Requirements CSV",
+            ".csv",
+            input_fn,
+            output,
+        )
         application_path = _ask_for_valid_file(
             "Enter Qt application EXE path: ",
             "Qt application EXE",
+            ".exe",
             input_fn,
             output,
         )
@@ -80,24 +65,21 @@ def run_interactive(
         print("Input cancelled.", file=output)
         return EXIT_INVALID_INPUT
 
-    print("\nSelected inputs", file=output)
+    print("\nInputs collected successfully.", file=output)
     print(f"Requirements CSV: {csv_path}", file=output)
     print(f"Qt application EXE: {application_path}", file=output)
     print(f"Testing prompt: {prompt if prompt else '(none)'}", file=output)
-    print(f"Requirements loaded: {len(requirements)}", file=output)
-    for requirement in requirements:
-        print(f"  - {requirement.id}: {requirement.description}", file=output)
 
-    request = TestRunRequest(csv_path, application_path, requirements, prompt)
-    try:
-        selected_executor = executor or UnavailableTestExecutor()
-        selected_executor.execute(request)
-    except ExecutionUnavailableError as error:
-        print(f"\nExecution unavailable: {error}", file=output)
-        print("Input validation completed successfully.", file=output)
-        # Validating and summarizing inputs is a successful CLI run. The message
-        # above makes clear that no application tests were performed.
+    request = TestRunRequest(csv_path, application_path, prompt)
+    if executor is None:
+        print(
+            "Requirements extraction will be handled by the future Requirement Engine.",
+            file=output,
+        )
         return EXIT_SUCCESS
+
+    try:
+        executor.execute(request)
     except Exception as error:  # Future executors can surface operational failures.
         print(f"\nExecution failed: {error}", file=output)
         return EXIT_EXECUTION_FAILURE
@@ -110,7 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="qt-test")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("test", help="validate inputs and prepare a test run")
+    subparsers.add_parser("test", help="collect paths and an optional testing prompt")
     parser.parse_args(argv)
     return run_interactive()
 
