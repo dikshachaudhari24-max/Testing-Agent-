@@ -14,4 +14,4 @@ dependencies = []
 qt-test = "cli.main:main"
 
 [tool.setuptools]
-packages = ["cli"]
+packages = ["cli", "requirement_engine"]

@@ -1,4 +1,4 @@
-"""File path validation for CLI inputs."""
+"""Path validation for user-provided CLI inputs."""
 
 from __future__ import annotations
 
@@ -6,23 +6,21 @@ from pathlib import Path
 
 
 class InputValidationError(ValueError):
-    """Raised when a supplied path does not match the expected file type."""
+    """Raised when an input path is empty or does not point to a file."""
 
 
-def validate_file_path(raw_path: str, label: str, expected_extension: str) -> Path:
-    """Return a normalized existing file path with the expected extension."""
+def validate_file_path(raw_path: str, label: str) -> Path:
+    """Remove surrounding quotes and return an absolute path to an existing file."""
 
-    cleaned_path = raw_path.strip().strip('"')
+    cleaned_path = raw_path.strip()
+    if len(cleaned_path) >= 2 and cleaned_path[0] == cleaned_path[-1]:
+        if cleaned_path[0] in {"'", '"'}:
+            cleaned_path = cleaned_path[1:-1].strip()
+
     if not cleaned_path:
         raise InputValidationError(f"{label} path cannot be empty.")
 
     path = Path(cleaned_path).expanduser()
-    if not path.exists():
-        raise InputValidationError(f"File not found: {path}")
     if not path.is_file():
-        raise InputValidationError(f"Path is not a file: {path}")
-    if path.suffix.casefold() != expected_extension.casefold():
-        raise InputValidationError(
-            f"{label} file must have a {expected_extension} extension."
-        )
+        raise InputValidationError(f"File does not exist or is not a file: {path}")
     return path.resolve()

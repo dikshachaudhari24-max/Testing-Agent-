@@ -1,4 +1,4 @@
-"""Tests for interactive input collection and executor handoff."""
+"""Tests for interactive input collection and future executor handoff."""
 
 from io import StringIO
 from pathlib import Path
@@ -24,26 +24,15 @@ class InteractiveCliTests(unittest.TestCase):
         self.assertEqual(exit_code, EXIT_SUCCESS)
         run_mock.assert_called_once_with()
 
-    def test_retries_invalid_paths_and_accepts_any_csv_columns(self) -> None:
+    def test_retries_missing_path_and_accepts_any_existing_files(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            csv_path = root / "requirements.csv"
-            app_path = root / "MyApp.exe"
-            csv_path.write_text(
-                "Test_ID,Req_ID,Test_Title,Test_Steps,Expected\n",
-                encoding="utf-8",
-            )
-            app_path.touch()
-            wrong_extension_path = root / "wrong.txt"
-            wrong_extension_path.touch()
+            requirements_path = root / "requirements.data"
+            application_path = root / "QTAutoTest.pro"
+            requirements_path.touch()
+            application_path.touch()
             answers = iter(
-                [
-                    str(root / "missing.csv"),
-                    str(csv_path),
-                    str(wrong_extension_path),
-                    str(app_path),
-                    "Test all buttons",
-                ]
+                [str(root / "missing.file"), str(requirements_path), str(application_path), "Test all buttons"]
             )
             output = StringIO()
 
@@ -51,22 +40,21 @@ class InteractiveCliTests(unittest.TestCase):
 
         result = output.getvalue()
         self.assertEqual(exit_code, EXIT_SUCCESS)
-        self.assertIn("File not found", result)
-        self.assertIn(".exe extension", result)
+        self.assertIn("does not exist or is not a file", result)
         self.assertIn("Inputs collected successfully.", result)
-        self.assertIn(f"Requirements CSV: {csv_path}", result)
-        self.assertIn(f"Qt application EXE: {app_path}", result)
+        self.assertIn(f"Requirements file: {requirements_path}", result)
+        self.assertIn(f"Qt application file: {application_path}", result)
         self.assertIn("Testing prompt: Test all buttons", result)
         self.assertIn("Requirements extraction will be handled", result)
 
     def test_empty_prompt_is_optional(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            csv_path = root / "requirements.csv"
-            app_path = root / "MyApp.exe"
-            csv_path.touch()
-            app_path.touch()
-            answers = iter([str(csv_path), str(app_path), ""])
+            requirements_path = root / "requirements.data"
+            application_path = root / "QTAutoTest.pro"
+            requirements_path.touch()
+            application_path.touch()
+            answers = iter([str(requirements_path), str(application_path), ""])
             output = StringIO()
 
             exit_code = run_interactive(lambda _prompt: next(answers), output)
@@ -83,11 +71,13 @@ class InteractiveCliTests(unittest.TestCase):
 
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            csv_path = root / "requirements.csv"
-            app_path = root / "MyApp.exe"
-            csv_path.touch()
-            app_path.touch()
-            answers = iter([str(csv_path), str(app_path), "Verify output labels"])
+            requirements_path = root / "requirements.input"
+            application_path = root / "QTAutoTest.pro"
+            requirements_path.touch()
+            application_path.touch()
+            answers = iter(
+                [str(requirements_path), str(application_path), "Verify output labels"]
+            )
             output = StringIO()
             executor = RecordingExecutor()
 
@@ -98,7 +88,9 @@ class InteractiveCliTests(unittest.TestCase):
         self.assertEqual(exit_code, EXIT_SUCCESS)
         self.assertEqual(
             executor.request,
-            TestRunRequest(csv_path.resolve(), app_path.resolve(), "Verify output labels"),
+            TestRunRequest(
+                requirements_path.resolve(), application_path.resolve(), "Verify output labels"
+            ),
         )
 
     def test_cancelled_input_returns_invalid_input_code(self) -> None:
@@ -116,11 +108,11 @@ class InteractiveCliTests(unittest.TestCase):
 
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            csv_path = root / "requirements.csv"
-            app_path = root / "MyApp.exe"
-            csv_path.touch()
-            app_path.touch()
-            answers = iter([str(csv_path), str(app_path), ""])
+            requirements_path = root / "requirements.input"
+            application_path = root / "QTAutoTest.pro"
+            requirements_path.touch()
+            application_path.touch()
+            answers = iter([str(requirements_path), str(application_path), ""])
             output = StringIO()
 
             exit_code = run_interactive(
