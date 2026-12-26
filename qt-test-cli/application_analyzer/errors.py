@@ -25,3 +25,11 @@ class ApplicationTimeoutError(ApplicationAnalyzerError):
 
 class ApplicationProcessError(ApplicationAnalyzerError):
     """Raised when monitoring or terminating a target application process fails."""
+
+
+class InspectorUnavailableError(ApplicationAnalyzerError):
+    """Raised when no compatible UI inspection backend or service is available."""
+
+
+class InspectionError(ApplicationAnalyzerError):
+    """Raised when inspecting a running application's accessibility tree fails."""
